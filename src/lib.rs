@@ -1,10 +1,10 @@
-// SPDX-License-Identifier: MIT OR Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! SigmaOS-packages-tools — Package install/remove CLI (captain/gdebi-style).
 //!
 //! Provides inspection of local `.deb` packages, control stanza parsing,
 //! install plan resolution, dependency checks, and CLI argument parsing.
 //!
-//! Inspired by Omarchy's lightweight CLI tools, Hyprland's packaging standards,
+//! SigmaOS-native component's lightweight CLI tools, Hyprland's packaging standards,
 //! and Catppuccin Mocha's terminal color formatting.
 //!
 //! Principles: strict control field parsing, pure `std`, zero `unsafe`.
