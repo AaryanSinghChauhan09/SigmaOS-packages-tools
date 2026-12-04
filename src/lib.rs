@@ -29,7 +29,9 @@ pub enum PkgToolsError {
 impl fmt::Display for PkgToolsError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidDebFile(p) => write!(f, "invalid Debian package file: '{p}' (must end in .deb)"),
+            Self::InvalidDebFile(p) => {
+                write!(f, "invalid Debian package file: '{p}' (must end in .deb)")
+            }
             Self::MissingControlField(fld) => write!(f, "missing required control field: '{fld}'"),
             Self::MalformedControlStanza(e) => write!(f, "malformed control stanza: {e}"),
             Self::DependencyConflict(msg) => write!(f, "dependency conflict: {msg}"),
@@ -53,7 +55,10 @@ pub struct DebPackageInfo {
 }
 
 impl DebPackageInfo {
-    pub fn parse_control(file_path: impl AsRef<Path>, control_content: &str) -> Result<Self, PkgToolsError> {
+    pub fn parse_control(
+        file_path: impl AsRef<Path>,
+        control_content: &str,
+    ) -> Result<Self, PkgToolsError> {
         let path = file_path.as_ref().to_path_buf();
         if path.extension().and_then(|e| e.to_str()) != Some("deb") {
             return Err(PkgToolsError::InvalidDebFile(path.display().to_string()));
@@ -70,17 +75,20 @@ impl DebPackageInfo {
             }
         }
 
-        let package_name = fields.remove("package")
+        let package_name = fields
+            .remove("package")
             .ok_or_else(|| PkgToolsError::MissingControlField("Package".into()))?;
-        let version = fields.remove("version")
+        let version = fields
+            .remove("version")
             .ok_or_else(|| PkgToolsError::MissingControlField("Version".into()))?;
-        let architecture = fields.remove("architecture")
+        let architecture = fields
+            .remove("architecture")
             .unwrap_or_else(|| "all".into());
-        let description = fields.remove("description")
-            .unwrap_or_default();
+        let description = fields.remove("description").unwrap_or_default();
 
         let dependencies = if let Some(dep_str) = fields.remove("depends") {
-            dep_str.split(',')
+            dep_str
+                .split(',')
                 .map(|d| d.trim().to_string())
                 .filter(|d| !d.is_empty())
                 .collect()
@@ -184,7 +192,10 @@ mod tests {
         // Act
         let err = DebPackageInfo::parse_control("test.deb", control);
         // Assert
-        assert_eq!(err, Err(PkgToolsError::MissingControlField("Package".into())));
+        assert_eq!(
+            err,
+            Err(PkgToolsError::MissingControlField("Package".into()))
+        );
     }
 
     #[test]
@@ -200,7 +211,10 @@ mod tests {
         // Assert: libc6 is already installed, so only libfontconfig1 and editor
         assert_eq!(plan.step_count(), 2);
         assert_eq!(plan.steps[0].package, "libfontconfig1");
-        assert_eq!(plan.steps[0].action, PlanAction::DownloadAndInstallDependency);
+        assert_eq!(
+            plan.steps[0].action,
+            PlanAction::DownloadAndInstallDependency
+        );
         assert_eq!(plan.steps[1].package, "editor");
         assert_eq!(plan.steps[1].action, PlanAction::InstallLocal);
     }
@@ -225,6 +239,9 @@ mod tests {
         // Arrange
         let err = PkgToolsError::MissingControlField("Version".into());
         // Act & Assert
-        assert_eq!(format!("{err}"), "missing required control field: 'Version'");
+        assert_eq!(
+            format!("{err}"),
+            "missing required control field: 'Version'"
+        );
     }
 }

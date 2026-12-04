@@ -6,6 +6,10 @@ authors = ["SigmaOS Team"]
 license = "GPL-3.0-or-later"
 description = "SigmaOS package management component with sophisticated implementation"
 
+[lib]
+name = "sigmaos_packages_tools"
+path = "src/lib.rs"
+
 [dependencies]
 anyhow = "1.0"
 thiserror = "1.0"
@@ -13,5 +17,6 @@ log = "0.4"
 env_logger = "0.10"
 serde = { version = "1.0", features = ["derive"] }
 toml = "0.8"
+sigmaos_dpkg = { path = "../SigmaOS-dpkg" }
 
 [dev-dependencies]
