@@ -11,7 +11,6 @@
 
 #![forbid(unsafe_code)]
 
-use std::collections::HashMap;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
@@ -64,31 +63,43 @@ impl DebPackageInfo {
             return Err(PkgToolsError::InvalidDebFile(path.display().to_string()));
         }
 
-        let mut fields = HashMap::new();
+        // deb822 field accumulation: continuation lines (leading
+        // space/tab) extend the previous field instead of being dropped.
+        let mut fields: Vec<(String, String)> = Vec::new();
         for line in control_content.lines() {
-            let line = line.trim();
-            if line.is_empty() || line.starts_with('#') {
+            if line.starts_with(' ') || line.starts_with('\t') {
+                if let Some(last) = fields.last_mut() {
+                    last.1.push('\n');
+                    last.1.push_str(line.trim());
+                }
                 continue;
             }
-            if let Some((k, v)) = line.split_once(':') {
-                fields.insert(k.trim().to_lowercase(), v.trim().to_string());
+            let t = line.trim_end();
+            let trimmed = t.trim();
+            if trimmed.is_empty() || trimmed.starts_with('#') {
+                continue;
+            }
+            if let Some((k, v)) = t.split_once(':') {
+                fields.push((k.trim().to_lowercase(), v.trim().to_string()));
             }
         }
+        let get_field = |key: &str| -> Option<String> {
+            fields
+                .iter()
+                .find(|(k, _)| k == key)
+                .map(|(_, v)| v.clone())
+        };
 
-        let package_name = fields
-            .remove("package")
+        let package_name = get_field("package")
             .ok_or_else(|| PkgToolsError::MissingControlField("Package".into()))?;
-        let version = fields
-            .remove("version")
+        let version = get_field("version")
             .ok_or_else(|| PkgToolsError::MissingControlField("Version".into()))?;
-        let architecture = fields
-            .remove("architecture")
-            .unwrap_or_else(|| "all".into());
-        let description = fields.remove("description").unwrap_or_default();
+        let architecture = get_field("architecture").unwrap_or_else(|| "all".into());
+        let description = get_field("description").unwrap_or_default();
 
-        let dependencies = if let Some(dep_str) = fields.remove("depends") {
+        let dependencies = if let Some(dep_str) = get_field("depends") {
             dep_str
-                .split(',')
+                .split([',', '\n'])
                 .map(|d| d.trim().to_string())
                 .filter(|d| !d.is_empty())
                 .collect()
@@ -127,17 +138,43 @@ pub struct InstallPlan {
     pub steps: Vec<PlanStep>,
 }
 
+/// Strip a Debian dependency alternative down to its package name:
+/// drops version constraints `(>= 1.0)`, arch restrictions `[amd64]`,
+/// and `:any`/`:native` qualifiers.
+fn dep_pkg_name(alt: &str) -> &str {
+    let end = alt
+        .find(|c: char| {
+            matches!(
+                c,
+                ' ' | '\t' | '(' | '[' | ':' | '<' | '>' | '=' | '~' | '^'
+            )
+        })
+        .unwrap_or(alt.len());
+    &alt[..end]
+}
+
+/// A Depends entry is satisfied when ANY `|` alternative's package
+/// name is installed (deb-control(5) OR semantics).
+fn dep_satisfied(dep: &str, installed_packages: &[String]) -> bool {
+    dep.split('|').any(|alt| {
+        let name = dep_pkg_name(alt.trim());
+        !name.is_empty() && installed_packages.iter().any(|p| p == name)
+    })
+}
+
 impl InstallPlan {
     pub fn build(deb: &DebPackageInfo, installed_packages: &[String]) -> Self {
         let mut steps = Vec::new();
         for dep in &deb.dependencies {
-            let clean_dep = dep.split_whitespace().next().unwrap_or(dep);
-            if !installed_packages.iter().any(|pkg| pkg == clean_dep) {
-                steps.push(PlanStep {
-                    package: clean_dep.to_string(),
-                    action: PlanAction::DownloadAndInstallDependency,
-                });
+            if dep_satisfied(dep, installed_packages) {
+                continue;
             }
+            // Report the first alternative's name for the plan.
+            let clean_dep = dep_pkg_name(dep.split('|').next().unwrap_or(dep).trim());
+            steps.push(PlanStep {
+                package: clean_dep.to_string(),
+                action: PlanAction::DownloadAndInstallDependency,
+            });
         }
         steps.push(PlanStep {
             package: deb.package_name.clone(),
@@ -232,6 +269,43 @@ mod tests {
         // Assert
         assert_eq!(plan.step_count(), 1);
         assert_eq!(plan.steps[0].package, "app");
+    }
+
+    #[test]
+    fn parse_multiline_description_and_dep_continuation() {
+        // Arrange — deb822 continuation lines extend the previous field
+        let control = "Package: app\nVersion: 1.0\nDepends: libc6 (>= 2.34),\n libfoo1\nDescription: short desc\n extended body line\n";
+        // Act
+        let deb = DebPackageInfo::parse_control("app.deb", control).unwrap();
+        // Assert
+        assert!(deb.description.contains("extended body line"));
+        assert_eq!(deb.dependencies.len(), 2);
+        assert_eq!(deb.dependencies[1], "libfoo1");
+    }
+
+    #[test]
+    fn install_plan_respects_or_alternatives_and_arch_qualifiers() {
+        // Arrange — `a | b` satisfied by either; `foo:any` == `foo`
+        let control =
+            "Package: app\nVersion: 1.0\nDepends: foo | bar, baz:any, qux [amd64] (>= 1.0)\n";
+        let deb = DebPackageInfo::parse_control("app.deb", control).unwrap();
+        let installed = vec!["bar".to_string(), "baz".to_string(), "qux".to_string()];
+        // Act
+        let plan = InstallPlan::build(&deb, &installed);
+        // Assert — all three entries satisfied, only the local install remains
+        assert_eq!(plan.step_count(), 1);
+        assert_eq!(plan.steps[0].package, "app");
+    }
+
+    #[test]
+    fn install_plan_or_alternative_missing_reports_first_name() {
+        // Arrange — neither foo nor bar installed
+        let control = "Package: app\nVersion: 1.0\nDepends: foo | bar\n";
+        let deb = DebPackageInfo::parse_control("app.deb", control).unwrap();
+        // Act
+        let plan = InstallPlan::build(&deb, &[]);
+        // Assert
+        assert_eq!(plan.steps[0].package, "foo");
     }
 
     #[test]
