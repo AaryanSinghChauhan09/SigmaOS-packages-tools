@@ -8,16 +8,16 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-packages-tools
 - **Description:** Package install/remove CLI (captain/gdebi-style)
-- **Implementation:** Rust crate — 2 source file(s), ~383 LOC
+- **Implementation:** Rust crate — 2 source file(s), ~457 LOC
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 1
-- **Last commit:** docs: refresh AI-AGENT-STATUS.md (generated status, connections, agent rules) (2026-12-09)
+- **Last commit:** Parse deb822 continuations; handle Depends OR-groups and qualifiers (2026-12-09)
 - **Working tree:** clean
 
 ## Connection status
 
 - **Origin:** https://github.com/AaryanSinghChauhan09/SigmaOS-packages-tools.git
-- **Unpushed commits:** 6
+- **Unpushed commits:** 0
 - **Registry:** declared in COMPONENTS.toml
 - **Interconnect:** `tools-sigmaos.sh` present
 - **Provides:** —
