@@ -222,6 +222,7 @@ dependencies = [
 [[package]]
 name = "sigmaos_dpkg"
 version = "0.2.0"
+source = "git+https://github.com/AaryanSinghChauhan09/SigmaOS-dpkg.git?rev=2a8837f96629b76f0678b3a10347ddfca776ec1f#2a8837f96629b76f0678b3a10347ddfca776ec1f"
 dependencies = [
  "flate2",
  "md-5",
