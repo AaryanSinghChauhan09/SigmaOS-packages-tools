@@ -61,6 +61,9 @@ jobs:
                           )
                       pending.append(dependency)
           PY
+      - name: Install liblzma dev files
+        run: sudo apt-get update && sudo apt-get install -y liblzma-dev
+
       - name: Check formatting
         working-directory: ${{ github.workspace }}/${{ github.event.repository.name }}
         run: cargo fmt --all -- --check
