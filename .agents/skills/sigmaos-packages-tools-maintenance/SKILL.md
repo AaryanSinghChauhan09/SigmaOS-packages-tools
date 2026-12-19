@@ -1,6 +1,6 @@
 ---
 name: sigmaos-packages-tools-maintenance
-description: Maintain SigmaOS-packages-tools (system): Package install/remove CLI (captain/gdebi-style)
+description: "Maintain SigmaOS-packages-tools (system): Package install/remove CLI (captain/gdebi-style)"
 ---
 
 # SigmaOS-packages-tools Maintenance & Parity Skill
