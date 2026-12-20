@@ -8,10 +8,10 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-packages-tools
 - **Description:** Package install/remove CLI (captain/gdebi-style)
-- **Implementation:** Rust crate — 2 source file(s), ~457 LOC
+- **Implementation:** Rust crate — 2 source file(s), ~462 LOC
 - **Language:** rust · **Maturity:** Implemented
-- **Tests:** `tests/` present · **CI workflows:** 1
-- **Last commit:** Parse deb822 continuations; handle Depends OR-groups and qualifiers (2026-12-09)
+- **Tests:** `tests/` present · **CI workflows:** 2
+- **Last commit:** docs: fix AGENTS.md title component name (2026-12-20)
 - **Working tree:** clean
 
 ## Connection status
@@ -43,3 +43,7 @@ Fleet-wide rules (apply to every change in this repo):
 - Never commit secrets/keys/tokens — env vars or a secret manager only.
 - Component docs live in the GitHub Wiki; this file is generated status,
   not prose documentation.
+- SigmaOS ships Arch-derived and Debian-derived (trixie) tracks. For
+  Debian-edition work follow the readiness gates in `STATUS.md`
+  (§4.1/§4.1a): d-i preseed parity, `--dry-run`-first destructive ops,
+  lintian/piuparts gates, signed `InRelease`, snapshot pinning.
